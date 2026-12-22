@@ -1,8 +1,20 @@
-# resume-VS-job
+# Resume Role and Job Fit Analyzer
+
+A local FastAPI app that ranks a resume against ten technology role profiles. You can paste resume text or upload a PDF, then optionally add a job description to see separate wording and skill signals.
+
+## Features
+
+- Upload a text based PDF (up to 10 MB and 30 pages), or paste resume text.
+- Review the text extracted from an uploaded PDF after analysis.
+- View three leading role matches and an optional explanation of key resume signals.
+- Compare a resume with a job description using separate keyword and meaning similarity values, plus matched and missing skills.
+- Run the exported model locally; submitted text is not written to application files or logged by the app.
+
+Scanned, image-only PDFs need OCR before upload. The app does not run OCR. Password-protected PDFs must be unlocked first. PDF text extraction and analysis happen in memory. The extracted text is returned to the browser so it can be reviewed.
 
 ## Run locally
 
-Use Python 3.13. The validated workspace interpreter was Python 3.13.17 on Windows 11.
+Use Python 3.13. In PowerShell:
 
 ```powershell
 py -3.13 -m venv .venv
@@ -12,39 +24,52 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload
 ```
 
-Open the app at `http://127.0.0.1:8000`. Swagger is at `/docs`. Run automated checks with:
+Open `http://127.0.0.1:8000`. Interactive API documentation is at `http://127.0.0.1:8000/docs`.
+
+The first startup loads the local model and checks its artifacts. `GET /api/health` returns `503` while startup is incomplete or unsuccessful, then `200` when ready. Startup may also ensure required NLTK resources are available.
+
+## API
+
+| Method and route | Purpose |
+|---|---|
+| `GET /api/health` | Runtime readiness |
+| `GET /api/roles` | Role labels in model order |
+| `POST /api/analyze` | Analyze pasted resume text and optional job description |
+| `POST /api/analyze-pdf` | Upload a PDF and analyze its extracted text |
+| `/docs` | Swagger UI |
+
+Text analysis accepts JSON:
+
+```json
+{
+  "cv_text": "Resume text with at least 20 words.",
+  "jd_text": "Optional job description with at least 30 words.",
+  "explain": false
+}
+```
+
+For PDF analysis, send `multipart/form-data` with `file` (PDF), optional `jd_text`, and optional boolean `explain`. The response contains the same analysis fields as `/api/analyze`, plus `extracted_text` for review.
+
+Both routes require at least 20 raw words and 10 cleaned tokens in the resume. A supplied job description needs at least 30 raw words and 10 cleaned tokens. Text is limited to 15,000 characters. PDF uploads are also limited to 10 MB and 30 pages. The service rejects unreadable, encrypted, or text-empty PDFs with a user-facing error.
+
+Role values are calibrated model outputs, shown as approximate rounded distributions. When a job description is provided, keyword overlap (TF-IDF cosine) and meaning similarity (SBERT cosine) are returned independently; they are not combined into a fit percentage or hiring decision. Matched and missing terms are lexical signals, not a complete skills assessment.
+
+## Model and artifacts
+
+The deployed model, preprocessing code, configuration, reference data, and skill lexicons are under `app/artifacts/`. Parity and golden fixtures are under `tests/fixtures/`. The app loads the exported model and does not train or update it at runtime. Startup checks that configured role order matches the manifest and validates model and reference shapes.
+
+## Checks and generated evidence
+
+Run the test suite with:
 
 ```powershell
 python -m pytest -q
 ```
 
-Run `python scripts/run_evidence.py` to execute `pytest -v`, capture `pip freeze`, run the performance benchmark, and generate the evidence bundle in `docs/reports/test_results/`. Its main summary is `evidence.md`; raw test output, golden predictions, robustness rows, pair diagnostics, machine details, performance records, and screenshots are saved alongside it.
+To capture verbose test output, the installed package list, and benchmark results locally, run:
 
-## Runtime bundle
-
-The selected Option B LinearSVC, 20,000-feature TF-IDF vectorizer, calibrated temperature, preprocessing module, Sentence-BERT model, fit references, and skill lexicons are in `app/artifacts/`. The repository-split parity and golden fixtures are in `tests/fixtures/`; evaluation metadata and reports are in `docs/reports/`.
-
-The app validates structure during startup, ensures the required NLTK resources are available, warms preprocessing, and loads the local model before `/api/health` returns 200. It does not retrain the model. `config.json` is the application's role-order source and is checked against the manifest's named `class_order`. `label_encoder.joblib`, `role_order.json`, and `jobs_val_labels.npy` are intentionally excluded: they are unused by the application, and their needed information is already available in configuration or reference metadata. The manifest checker applies this explicit exclusion policy while verifying deployed files. The checked runtime pins include NumPy 2.4.6, SciPy 1.16.3, scikit-learn 1.6.1, NLTK 3.10.4, sentence-transformers 5.7.0, PyTorch 2.7.1, FastAPI 0.115.12, and Uvicorn 0.34.0.
-
-## API
-
-- `GET /api/health`: 503 until runtime loading and warm-up succeed; then 200.
-- `GET /api/roles`: roles in model class order.
-- `POST /api/analyze`: accepts `cv_text`, optional `jd_text`, and optional boolean `explain` (default `false`). Extra fields are rejected.
-- `/docs`: Swagger/OpenAPI.
-
-Request limits are 20 raw words and 10 cleaned tokens minimum for CVs; 30 raw words and 10 cleaned tokens minimum for a supplied job description; 15,000 characters maximum per text. Role scores are calibrated model outputs, shown as rounded approximations. With a JD, the API returns separate TF-IDF and SBERT CV-JD cosine similarities plus matched and not-found JD terms. These signals have different scales and are not combined or presented as a fit percentage. SBERT encodes no more than six 150-word chunks; TF-IDF uses the complete accepted text.
-
-```json
-{
-	"cv_text": "Paste at least 20 words of resume text here.",
-	"jd_text": "Optionally paste at least 30 words of job description text here.",
-	"explain": false
-}
+```powershell
+python scripts/run_evidence.py
 ```
 
-Submitted CV and job-description text is not logged. The API does not claim to identify a user's language; it checks whether enough usable English tokens remain after the exported cleaner runs.
-
-## Validation evidence
-
-See the [deployment test report](docs/reports/testing_report.md), [final PDF](docs/reports/final_deployment_report.pdf), [test evidence bundle](docs/reports/test_results/evidence.md), and [demo script](docs/demo_script.md). UI and Swagger screenshots are in `docs/reports/` and are copied into the evidence bundle when it is generated.
+That command writes generated files to `docs/reports/test_results/`. This directory is ignored by Git because it contains machine-specific logs, package snapshots, and generated test data. It is not required to run the app or tests. The test report and generated evidence files are optional documentation artifacts; the README does not link to files that may not be committed.
