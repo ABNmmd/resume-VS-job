@@ -1,0 +1,3 @@
+app/artifacts/** -text
+tests/fixtures/** -text
+docs/reports/** -text

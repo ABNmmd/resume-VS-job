@@ -1,0 +1,75 @@
+{
+ "AI / ML": {
+  "precision": 0.4,
+  "recall": 0.41379310344827586,
+  "f1-score": 0.4067796610169492,
+  "support": 29.0
+ },
+ "Backend / Software Eng": {
+  "precision": 0.7652733118971061,
+  "recall": 0.8067796610169492,
+  "f1-score": 0.7854785478547854,
+  "support": 295.0
+ },
+ "Data & Business Analysis": {
+  "precision": 0.8643006263048016,
+  "recall": 0.8625,
+  "f1-score": 0.8633993743482794,
+  "support": 480.0
+ },
+ "Data Engineering": {
+  "precision": 0.7906976744186046,
+  "recall": 0.4927536231884058,
+  "f1-score": 0.6071428571428571,
+  "support": 69.0
+ },
+ "Data Science": {
+  "precision": 0.7589285714285714,
+  "recall": 0.5379746835443038,
+  "f1-score": 0.6296296296296297,
+  "support": 158.0
+ },
+ "DevOps / Cloud": {
+  "precision": 0.9339622641509434,
+  "recall": 0.9428571428571428,
+  "f1-score": 0.9383886255924171,
+  "support": 105.0
+ },
+ "Frontend": {
+  "precision": 0.6170212765957447,
+  "recall": 0.7631578947368421,
+  "f1-score": 0.6823529411764706,
+  "support": 38.0
+ },
+ "Full Stack": {
+  "precision": 0.24324324324324326,
+  "recall": 0.75,
+  "f1-score": 0.3673469387755102,
+  "support": 12.0
+ },
+ "Mobile": {
+  "precision": 0.8806818181818182,
+  "recall": 0.9064327485380117,
+  "f1-score": 0.8933717579250721,
+  "support": 171.0
+ },
+ "QA / Testing": {
+  "precision": 0.8095238095238095,
+  "recall": 0.9083969465648855,
+  "f1-score": 0.8561151079136691,
+  "support": 131.0
+ },
+ "accuracy": 0.8024193548387096,
+ "macro avg": {
+  "precision": 0.7063632595744643,
+  "recall": 0.7384645803894817,
+  "f1-score": 0.703000544137564,
+  "support": 1488.0
+ },
+ "weighted avg": {
+  "precision": 0.8116698632921138,
+  "recall": 0.8024193548387096,
+  "f1-score": 0.801817775912137,
+  "support": 1488.0
+ }
+}

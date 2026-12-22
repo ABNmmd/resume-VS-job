@@ -1,0 +1,33 @@
+{
+ "tfidf_setting": {
+  "max_features": 20000,
+  "ngram": [
+   1,
+   2
+  ]
+ },
+ "tuned_params": {
+  "naive_bayes": {
+   "alpha": 0.1,
+   "kind": "multinomial"
+  },
+  "logreg_tfidf": {
+   "C": 100
+  },
+  "linear_svm": {
+   "C": 0.1
+  },
+  "logreg_sbert": {
+   "C": 1
+  }
+ },
+ "hybrid_w_tfidf": 0.5,
+ "fit_alpha_tfidf": 0.25,
+ "cnn_max_len": 400,
+ "distilbert": {
+  "mode": "head",
+  "lr": 5e-05,
+  "epoch": 2
+ },
+ "distilbert_max_tokens": 256
+}

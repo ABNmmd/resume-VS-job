@@ -1,0 +1,15 @@
+{
+ "sample_count": 744,
+ "selected_candidate": "B: SVM jobs_train + half cvs_val",
+ "temperature": 0.2534348351890037,
+ "before": {
+  "nll": 1.4407420324075677,
+  "ece_15_bins": 0.5057404404370351,
+  "multiclass_brier": 0.621261214046391
+ },
+ "after": {
+  "nll": 0.7670866164024512,
+  "ece_15_bins": 0.0689457212969997,
+  "multiclass_brier": 0.3232687141800895
+ }
+}

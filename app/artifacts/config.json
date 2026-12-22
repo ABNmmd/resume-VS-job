@@ -1,0 +1,78 @@
+{
+ "selected_candidate": "B: SVM jobs_train + half cvs_val",
+ "temperature": 0.2534348351890037,
+ "low_conf_threshold": 0.5346141396423625,
+ "fit_alpha_tfidf": 0.25,
+ "sbert": {
+  "name": "all-MiniLM-L6-v2",
+  "chunk_words": 150,
+  "max_chunks": 6
+ },
+ "roles": [
+  "AI / ML",
+  "Backend / Software Eng",
+  "Data & Business Analysis",
+  "Data Engineering",
+  "Data Science",
+  "DevOps / Cloud",
+  "Frontend",
+  "Full Stack",
+  "Mobile",
+  "QA / Testing"
+ ],
+ "calibration_metrics": {
+  "sample_count": 744,
+  "selected_candidate": "B: SVM jobs_train + half cvs_val",
+  "temperature": 0.2534348351890037,
+  "before": {
+   "nll": 1.4407420324075677,
+   "ece_15_bins": 0.5057404404370351,
+   "multiclass_brier": 0.621261214046391
+  },
+  "after": {
+   "nll": 0.7670866164024512,
+   "ece_15_bins": 0.0689457212969997,
+   "multiclass_brier": 0.3232687141800895
+  }
+ },
+ "test_metrics": {
+  "selected": "B: SVM jobs_train + half cvs_val",
+  "sample_count": 1488,
+  "macro_f1": 0.703000544137564,
+  "top1_accuracy": 0.8024193548387096,
+  "top3_accuracy": 0.9529569892473119,
+  "calibration_before": {
+   "nll": 1.4302567838026397,
+   "ece_15_bins": 0.5139880871904412,
+   "multiclass_brier": 0.6178489688892973
+  },
+  "calibration_after": {
+   "nll": 0.7087955762554498,
+   "ece_15_bins": 0.0675991509864404,
+   "multiclass_brier": 0.30546489450218484
+  },
+  "low_conf_threshold": 0.5346141396423625,
+  "share_low_conf": 0.1975806451612903,
+  "top1_acc_low_conf": 0.5136054421768708,
+  "top1_acc_high_conf": 0.873534338358459,
+  "macro_f1_ci95": [
+   0.6675113845413944,
+   0.7367966097832829
+  ]
+ },
+ "fit_report": {
+  "reference_jobs": 4392,
+  "tfidf_shape": [
+   4392,
+   20000
+  ],
+  "sbert_shape": [
+   4392,
+   384
+  ],
+  "paired_rows": 6636,
+  "true_pair_mean_tfidf_cosine": 0.1098289138736206,
+  "shuffled_pair_mean_tfidf_cosine": 0.02850864317069232,
+  "true_pairs_outscore_shuffled_mean": true
+ }
+}
