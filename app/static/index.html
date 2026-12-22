@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Rolemark | Resume analysis</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js?v=3" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="wordmark" href="/" aria-label="Rolemark home">
+      <span class="mark" aria-hidden="true">R</span>
+      <span>Rolemark</span>
+    </a>
+    <div class="topbar-actions">
+      <button id="new-analysis" class="new-analysis-button" type="button"><span aria-hidden="true">↻</span> New analysis</button>
+      <div class="service-state"><span class="service-dot" aria-hidden="true"></span><span id="service-status">Checking</span></div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">RESUME ANALYSIS <span> / </span> ROLE MATCHES</p>
+      <h1 id="page-title">Find your strongest<br><em>role matches.</em></h1>
+      <p class="intro-copy">See the technology roles closest to your experience. Add a job description to compare wording and skills.</p>
+      <div class="intro-signals"><span>10 technology role tracks</span><span>Side-by-side job comparison</span><span>Private: text is never logged</span></div>
+    </section>
+
+    <div class="workgrid">
+      <form id="analyze-form" novalidate>
+        <div class="section-heading"><span class="step">01</span><h2>Your resume</h2><span class="required">Required</span></div>
+        <label for="cv-text">Resume text</label>
+        <p class="field-hint">Paste plain text from your CV or resume (at least 20 words).</p>
+        <textarea id="cv-text" name="cv_text" rows="11" maxlength="16000" placeholder="Paste your resume text" required></textarea>
+        <div class="field-meta"><span id="cv-feedback" class="field-feedback" aria-live="polite"></span><span id="cv-count">0 words</span></div>
+
+        <div class="section-heading jd-heading"><span class="step">02</span><h2>Target job</h2><span class="optional">Optional</span></div>
+        <label for="jd-text">Job description</label>
+        <p class="field-hint">Paste a full description (at least 30 words).</p>
+        <textarea id="jd-text" name="jd_text" rows="7" maxlength="16000" placeholder="Paste the full job description"></textarea>
+        <div class="field-meta"><span id="jd-feedback" class="field-feedback" aria-live="polite"></span><span id="jd-count">0 words</span></div>
+
+        <label class="explain-toggle" for="explain">
+          <input id="explain" type="checkbox">
+          <span class="checkmark" aria-hidden="true"></span>
+          <span class="toggle-copy"><strong>Show key resume signals</strong><small>Highlight terms supporting the leading role match.</small></span>
+        </label>
+        <div class="form-actions">
+          <button id="analyze-button" class="analyze-button" type="submit"><span>Analyze resume</span><span aria-hidden="true">→</span></button>
+          <button id="clear-button" class="clear-button" type="button">Clear</button>
+        </div>
+        <p class="privacy-note"><span aria-hidden="true">●</span> Processed in memory. Text is never saved or logged.</p>
+      </form>
+
+      <section class="results" aria-labelledby="results-title" aria-live="polite">
+        <div class="results-head">
+          <div><p class="eyebrow">RESULTS</p><h2 id="results-title">Match report</h2><p class="results-subtitle">Role matches plus job description comparison.</p></div>
+          <span id="result-state" class="result-state">Ready</span>
+        </div>
+        <div id="result-error" class="result-error" role="alert" hidden></div>
+        <div id="result-empty" class="empty-state">
+          <div class="empty-mark" aria-hidden="true">↗</div>
+          <p>Role results will appear here.</p>
+        </div>
+        <div id="result-content" hidden>
+          <div id="confidence-note" class="confidence-note" hidden></div>
+          <div class="result-section-heading"><h3>Top role matches</h3><span>Approximate distribution</span></div>
+          <div id="role-list" class="role-list"></div>
+          <details id="all-roles-panel" class="all-roles-panel">
+            <summary>View all 10 roles</summary>
+            <div id="all-roles-list"></div>
+          </details>
+          <div id="key-signals-panel" class="key-signals-panel" hidden>
+            <div class="result-section-heading"><h3>Key signals in your resume</h3><span>For the leading role match</span></div>
+            <div id="rationale-terms" class="signal-list"></div>
+          </div>
+          <div id="similarity-panel" class="similarity-panel" hidden>
+            <div class="result-section-heading"><h3>Job description alignment</h3><span>Two independent signals</span></div>
+            <div class="similarity-grid">
+              <div><span>Keyword overlap</span><strong id="tfidf-cosine"></strong></div>
+              <div><span>Meaning similarity</span><strong id="sbert-cosine"></strong></div>
+            </div>
+            <p>These measures use different scales and are kept separate. They are not a fit score.</p>
+          </div>
+          <div id="skills-panel" class="skills-panel" hidden>
+            <div class="result-section-heading"><h3>Job description skills</h3><span id="skills-summary"></span></div>
+            <div class="skills-columns">
+              <section><h4>Matched in your resume <span id="matched-count" class="term-count"></span></h4><ul id="matched-skills" class="skill-list"></ul></section>
+              <section><h4>Not found in your resume <span id="missing-count" class="term-count"></span></h4><ul id="missing-skills" class="skill-list"></ul></section>
+            </div>
+          </div>
+          <p class="approx-note">Role matches are approximate. Similarity signals are not a fit score or hiring decision.</p>
+        </div>
+      </section>
+    </div>
+    <footer><span>ROLE PROFILES <strong>10</strong></span><span>INPUT LIMIT <strong>15,000 chars</strong></span></footer>
+  </main>
+</body>
+</html>

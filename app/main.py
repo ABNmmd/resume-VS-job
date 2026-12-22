@@ -1,0 +1,323 @@
+import importlib.util
+import json
+import re
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+import joblib
+import nltk
+import numpy as np
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr
+from scipy.special import softmax
+from scipy.sparse import load_npz
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ARTIFACTS = ROOT / "app" / "artifacts"
+STATIC = ROOT / "app" / "static"
+MAX_CHARACTERS = 15_000
+MIN_CV_WORDS = 20
+MIN_JD_WORDS = 30
+MIN_CLEAN_TOKENS = 10
+EXPECTED_FEATURES = 20_000
+EXPECTED_JOBS = 4_392
+EXPECTED_SBERT_DIMENSION = 384
+SKILL_LABEL_OVERRIDES = {
+    "aws": "AWS",
+    "api": "API",
+    "apis": "APIs",
+    "cicd": "CI/CD",
+    "etl": "ETL",
+    "fastapi": "FastAPI",
+    "graphql": "GraphQL",
+    "llm": "LLM",
+    "mlops": "MLOps",
+    "nlp": "NLP",
+    "rag": "RAG",
+    "sql": "SQL",
+}
+
+
+class AnalyzeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cv_text: StrictStr
+    jd_text: StrictStr | None = None
+    explain: StrictBool = False
+
+
+def _ensure_nltk_resources() -> None:
+    resources = {
+        "punkt": "tokenizers/punkt",
+        "punkt_tab": "tokenizers/punkt_tab",
+        "stopwords": "corpora/stopwords",
+        "wordnet": "corpora/wordnet",
+    }
+    for package, resource_path in resources.items():
+        try:
+            nltk.data.find(resource_path)
+        except LookupError:
+            if not nltk.download(package, quiet=True):
+                raise RuntimeError(f"Unable to download required NLTK resource: {package}")
+
+
+def _load_module(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load runtime module: {path.name}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ModelRuntime:
+    def __init__(self) -> None:
+        required_files = [
+            "config.json",
+            "manifest.json",
+            "svm_selected.joblib",
+            "tfidf_vectorizer.joblib",
+            "jobs_val_tfidf.npz",
+            "jobs_val_sbert.npy",
+            "skills_lexicon.json",
+            "lexicon_display.json",
+            "sbert",
+            "preprocess.py",
+            "sbert_encode.py",
+        ]
+        missing = [name for name in required_files if not (ARTIFACTS / name).exists()]
+        if missing:
+            raise RuntimeError("Required runtime artifacts are missing")
+
+        self.config = json.loads((ARTIFACTS / "config.json").read_text(encoding="utf-8"))
+        self.manifest = json.loads((ARTIFACTS / "manifest.json").read_text(encoding="utf-8"))
+        self.roles = self.config["roles"]
+        self.temperature = float(self.config["temperature"])
+        self.low_conf_threshold = float(self.config["low_conf_threshold"])
+        self.chunk_words = int(self.config["sbert"]["chunk_words"])
+        self.max_chunks = int(self.config["sbert"]["max_chunks"])
+        self.model = joblib.load(ARTIFACTS / "svm_selected.joblib")
+        self.vectorizer = joblib.load(ARTIFACTS / "tfidf_vectorizer.joblib")
+        self.reference_tfidf = load_npz(ARTIFACTS / "jobs_val_tfidf.npz")
+        self.reference_sbert = np.load(ARTIFACTS / "jobs_val_sbert.npy", mmap_mode="r")
+        self.skills_lexicon = json.loads(
+            (ARTIFACTS / "skills_lexicon.json").read_text(encoding="utf-8")
+        )
+        self.display_labels = json.loads(
+            (ARTIFACTS / "lexicon_display.json").read_text(encoding="utf-8")
+        )
+
+        self._check_structure()
+        _ensure_nltk_resources()
+        self.preprocess = _load_module("deployment_preprocess", ARTIFACTS / "preprocess.py")
+
+        import torch
+        from sentence_transformers import SentenceTransformer
+
+        torch.set_num_threads(1)
+        try:
+            torch.set_num_interop_threads(1)
+        except RuntimeError:
+            pass
+        self.sbert = SentenceTransformer(
+            str(ARTIFACTS / "sbert"), local_files_only=True, device="cpu"
+        )
+        self.encode_docs = _load_module(
+            "deployment_sbert_encode", ARTIFACTS / "sbert_encode.py"
+        ).encode_docs
+        self.preprocess.clean_and_normalize(
+            "Software engineer with Python, database, and testing experience."
+        )
+
+    def _check_structure(self) -> None:
+        if self.roles != self.manifest.get("class_order"):
+            raise RuntimeError("Configured roles do not match manifest class order")
+        if len(self.roles) != 10 or list(self.model.classes_) != list(range(len(self.roles))):
+            raise RuntimeError("Model classes do not match configured role order")
+        feature_count = len(self.vectorizer.vocabulary_)
+        if feature_count != EXPECTED_FEATURES:
+            raise RuntimeError("TF-IDF vectorizer feature count is invalid")
+        if self.reference_tfidf.shape != (EXPECTED_JOBS, EXPECTED_FEATURES):
+            raise RuntimeError("TF-IDF fit reference shape is invalid")
+        if self.reference_sbert.shape != (EXPECTED_JOBS, EXPECTED_SBERT_DIMENSION):
+            raise RuntimeError("SBERT fit reference shape is invalid")
+
+    def clean(self, text: str) -> str:
+        return self.preprocess.clean_and_normalize(text)
+
+    def _skills(self, cv_clean: str, jd_clean: str) -> tuple[list[str], list[str]]:
+        terms: list[str] = []
+        for role_terms in self.skills_lexicon.values():
+            for term in role_terms:
+                if term not in terms:
+                    terms.append(term)
+
+        cv_padded = f" {cv_clean} "
+        jd_padded = f" {jd_clean} "
+        matched = [term for term in terms if f" {term} " in cv_padded and f" {term} " in jd_padded]
+        missing = [term for term in terms if f" {term} " in jd_padded and f" {term} " not in cv_padded]
+
+        def display_terms(selected: list[str]) -> list[str]:
+            labels = [
+                SKILL_LABEL_OVERRIDES.get(
+                    term, self.display_labels.get(term, term.title())
+                )
+                for term in selected
+            ]
+            return list(dict.fromkeys(labels))[:10]
+
+        return display_terms(matched), display_terms(missing)
+
+    def _pair_similarity_batch(
+        self, cvs_clean: list[str], jds_clean: list[str]
+    ) -> list[dict[str, float]]:
+        cv_tfidf = self.vectorizer.transform(cvs_clean)
+        jd_tfidf = self.vectorizer.transform(jds_clean)
+        cv_sbert = self.encode_docs(
+            self.sbert, cvs_clean, self.chunk_words, self.max_chunks
+        )
+        jd_sbert = self.encode_docs(
+            self.sbert, jds_clean, self.chunk_words, self.max_chunks
+        )
+
+        return [
+            {
+                "tfidf_cosine": float(tfidf_score),
+                "sbert_cosine": float(sbert_score),
+            }
+            for tfidf_score, sbert_score in zip(
+                np.asarray(cv_tfidf.multiply(jd_tfidf).sum(axis=1)).ravel(),
+                np.sum(cv_sbert * jd_sbert, axis=1),
+            )
+        ]
+
+    def analyze(self, cv_text: str, jd_text: str | None, explain: bool) -> dict[str, Any]:
+        cv_clean = self.clean(cv_text)
+        features = self.vectorizer.transform([cv_clean])
+        probabilities = softmax(self.model.decision_function(features) / self.temperature, axis=1)[0]
+        top_indices = np.argsort(-probabilities, kind="stable")[:3]
+        prediction = int(top_indices[0])
+        result: dict[str, Any] = {
+            "roles": self.roles,
+            "probabilities": {
+                role: float(probabilities[index]) for index, role in enumerate(self.roles)
+            },
+            "top_three": [
+                {"role": self.roles[index], "probability": float(probabilities[index])}
+                for index in top_indices
+            ],
+            "low_confidence": bool(probabilities[prediction] < self.low_conf_threshold),
+            "rationale_terms": None,
+            "pair_similarity": None,
+            "skills": None,
+        }
+
+        if explain:
+            role_terms = self.skills_lexicon[self.roles[prediction]]
+            cv_padded = f" {cv_clean} "
+            rationale = [
+                self.display_labels.get(term, term.title())
+                for term in role_terms
+                if f" {term} " in cv_padded
+            ]
+            result["rationale_terms"] = list(dict.fromkeys(rationale))[:5]
+
+        if jd_text is not None:
+            jd_clean = self.clean(jd_text)
+            pair_similarity = self._pair_similarity_batch([cv_clean], [jd_clean])[0]
+            matched, missing = self._skills(cv_clean, jd_clean)
+            result["pair_similarity"] = pair_similarity
+            result["skills"] = {"matched": matched, "missing": missing}
+
+        return result
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    application.state.runtime = None
+    application.state.startup_error = None
+    try:
+        application.state.runtime = ModelRuntime()
+    except Exception as error:
+        application.state.startup_error = type(error).__name__
+    yield
+    application.state.runtime = None
+
+
+app = FastAPI(title="Resume Role and Job Fit Analyzer", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(_: Request, __: RequestValidationError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": "Invalid request."})
+
+
+def _runtime(request: Request) -> ModelRuntime:
+    runtime = getattr(request.app.state, "runtime", None)
+    if runtime is None:
+        raise HTTPException(status_code=503, detail="Service is not ready.")
+    return runtime
+
+
+@app.get("/api/health")
+def health(request: Request) -> JSONResponse:
+    if getattr(request.app.state, "runtime", None) is None:
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
+    return JSONResponse(status_code=200, content={"status": "ready"})
+
+
+@app.get("/api/roles")
+def roles(request: Request) -> dict[str, list[str]]:
+    return {"roles": _runtime(request).roles}
+
+
+def _validate_text(runtime: ModelRuntime, text: str, kind: str) -> str:
+    if not text.strip():
+        if kind == "JD":
+            raise HTTPException(
+                status_code=422,
+                detail="Paste the full job description (at least 30 words).",
+            )
+        raise HTTPException(status_code=422, detail="Paste a CV with at least 20 words.")
+    if len(text) > MAX_CHARACTERS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{kind} must be no more than {MAX_CHARACTERS:,} characters.",
+        )
+    minimum_words = MIN_CV_WORDS if kind == "CV" else MIN_JD_WORDS
+    if len(text.split()) < minimum_words:
+        if kind == "JD":
+            raise HTTPException(
+                status_code=422,
+                detail="Paste the full job description (at least 30 words).",
+            )
+        raise HTTPException(status_code=422, detail="CV must contain at least 20 words.")
+    cleaned = runtime.clean(text)
+    if len(cleaned.split()) < MIN_CLEAN_TOKENS:
+        if kind == "JD":
+            raise HTTPException(
+                status_code=422,
+                detail="Job description must contain enough usable text to analyze.",
+            )
+        raise HTTPException(
+            status_code=422,
+            detail="CV must contain enough English text to analyze.",
+        )
+    return cleaned
+
+
+@app.post("/api/analyze")
+def analyze(payload: AnalyzeRequest, request: Request) -> dict[str, Any]:
+    runtime = _runtime(request)
+    _validate_text(runtime, payload.cv_text, "CV")
+    if payload.jd_text is not None:
+        _validate_text(runtime, payload.jd_text, "JD")
+    return runtime.analyze(payload.cv_text, payload.jd_text, payload.explain)
+
+
+app.mount("/", StaticFiles(directory=STATIC, html=True), name="ui")
