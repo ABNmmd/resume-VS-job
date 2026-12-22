@@ -47,6 +47,15 @@ form { padding: 26px; animation: rise-in .5s .06s ease both; }
 .jd-heading { margin-top: 29px; }
 label:not(.explain-toggle) { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 13px; font-weight: 600; }
 .field-hint { margin: -4px 0 8px; color: #7b8780; font-size: 11px; }
+.pdf-drop { min-height: 67px; padding: 10px 12px; display: flex; align-items: center; gap: 11px; border: 1px dashed #b8c6bb; border-radius: 5px; background: #fbfdf9; cursor: pointer; transition: border-color .15s, background .15s; }
+.pdf-drop:hover, .pdf-drop.dragging { border-color: var(--green); background: var(--green-light); }
+.pdf-icon { width: 34px; height: 38px; display: grid; place-items: center; border: 1px solid #e4b9ad; border-radius: 4px; background: #fff5f1; color: #a44d39; font: 500 9px var(--mono); }
+.pdf-drop > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }
+.pdf-drop strong { overflow: hidden; color: var(--ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-drop small { color: #7b8780; font-size: 10px; }
+.pdf-browse { margin-left: auto; padding: 6px 9px; border: 1px solid var(--line); border-radius: 4px; background: white; color: var(--ink-soft); font-size: 10px; }
+.input-divider { display: flex; align-items: center; gap: 10px; margin: 14px 0 9px; color: #8a958d; font-size: 10px; }
+.input-divider::before, .input-divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
 textarea { display: block; width: 100%; resize: vertical; min-height: 124px; padding: 12px 13px; border: 1px solid #cfd8d0; border-radius: 4px; background: #fcfdfb; color: var(--ink); font: 13px/1.55 var(--sans); outline: none; transition: border-color .15s, box-shadow .15s; }
 textarea::placeholder { color: #89958d; }
 textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px #245c451c; }
@@ -82,6 +91,10 @@ textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px #245c451c; }
 .empty-mark { width: 38px; height: 38px; margin-bottom: 11px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; color: var(--green); font-size: 20px; }
 .empty-state p { margin: 0; font-size: 13px; }
 .result-error { margin: 18px 0; padding: 12px 14px; border-left: 3px solid var(--coral); background: #fff1ed; color: #8b3827; font-size: 13px; line-height: 1.5; }
+.extracted-text-panel { margin: 16px 0 2px; border: 1px solid var(--line); border-radius: 5px; background: #fbfdf9; }
+.extracted-text-panel summary { padding: 10px 12px; color: var(--green); font-size: 11px; font-weight: 600; cursor: pointer; }
+.extracted-text-panel > p { margin: 0 12px 8px; color: #7b8780; font-size: 10px; }
+.extracted-text-panel pre { max-height: 280px; margin: 0; padding: 11px 12px; overflow: auto; border-top: 1px solid var(--line); color: var(--ink-soft); font: 11px/1.55 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; }
 .confidence-note { margin: 17px 0 5px; padding: 10px 12px; border-left: 3px solid var(--amber); background: #fff8e9; color: #70551f; font-size: 12px; line-height: 1.45; }
 .role-list { padding: 7px 0 8px; }
 .role-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 56px; gap: 10px; align-items: center; min-height: 52px; border-bottom: 1px solid #edf0ed; animation: rise-in .3s ease both; }

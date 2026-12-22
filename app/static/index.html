@@ -31,8 +31,12 @@
     <div class="workgrid">
       <form id="analyze-form" novalidate>
         <div class="section-heading"><span class="step">01</span><h2>Your resume</h2><span class="required">Required</span></div>
-        <label for="cv-text">Resume text</label>
-        <p class="field-hint">Paste plain text from your CV or resume (at least 20 words).</p>
+        <label for="cv-pdf">Upload your resume PDF</label>
+        <p class="field-hint">Choose a text based PDF, up to 10 MB and 30 pages. Scanned PDFs need OCR before upload.</p>
+        <label class="pdf-drop" for="cv-pdf"><span class="pdf-icon" aria-hidden="true">PDF</span><span><strong id="pdf-prompt">Choose a PDF</strong><small id="pdf-status">or drop it here</small></span><span class="pdf-browse">Browse</span></label>
+        <input id="cv-pdf" type="file" accept="application/pdf,.pdf" hidden>
+        <p id="pdf-feedback" class="field-feedback" aria-live="polite"></p>
+        <div class="input-divider"><span>or paste resume text</span></div>
         <textarea id="cv-text" name="cv_text" rows="11" maxlength="16000" placeholder="Paste your resume text" required></textarea>
         <div class="field-meta"><span id="cv-feedback" class="field-feedback" aria-live="polite"></span><span id="cv-count">0 words</span></div>
 
@@ -65,6 +69,11 @@
           <p>Role results will appear here.</p>
         </div>
         <div id="result-content" hidden>
+          <details id="extracted-text-panel" class="extracted-text-panel" hidden>
+            <summary>Review extracted resume text</summary>
+            <p>Check what was read from your PDF. This text is used for the analysis.</p>
+            <pre id="extracted-text"></pre>
+          </details>
           <div id="confidence-note" class="confidence-note" hidden></div>
           <div class="result-section-heading"><h3>Top role matches</h3><span>Approximate distribution</span></div>
           <div id="role-list" class="role-list"></div>

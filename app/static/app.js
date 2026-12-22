@@ -1,6 +1,9 @@
 const form = document.querySelector("#analyze-form");
 const cvInput = document.querySelector("#cv-text");
 const jdInput = document.querySelector("#jd-text");
+const pdfInput = document.querySelector("#cv-pdf");
+const pdfDrop = document.querySelector(".pdf-drop");
+const pdfFeedback = document.querySelector("#pdf-feedback");
 const cvCount = document.querySelector("#cv-count");
 const jdCount = document.querySelector("#jd-count");
 const cvFeedback = document.querySelector("#cv-feedback");
@@ -65,6 +68,11 @@ function displayResult(data) {
   if (!data || !Array.isArray(data.top_three) || data.top_three.length !== 3 || !data.probabilities) {
     throw new Error("The service returned an unexpected response. Please try again.");
   }
+  const extractedTextPanel = document.querySelector("#extracted-text-panel");
+  extractedTextPanel.hidden = typeof data.extracted_text !== "string";
+  extractedTextPanel.open = false;
+  document.querySelector("#extracted-text").textContent =
+    typeof data.extracted_text === "string" ? data.extracted_text : "";
   const roleList = document.querySelector("#role-list");
   roleList.replaceChildren();
   for (const [index, item] of data.top_three.entries()) {
@@ -168,6 +176,11 @@ async function checkService() {
 }
 
 cvInput.addEventListener("input", () => {
+  if (cvInput.value && pdfInput.files.length) {
+    pdfInput.value = "";
+    document.querySelector("#pdf-prompt").textContent = "Choose a PDF";
+    document.querySelector("#pdf-status").textContent = "or drop it here";
+  }
   updateCount(cvInput, cvCount);
   cvFeedback.textContent = cvInput.value.length > 15000 ? "Maximum 15,000 characters." : "";
 });
@@ -176,18 +189,55 @@ jdInput.addEventListener("input", () => {
   jdFeedback.textContent = jdInput.value.length > 15000 ? "Maximum 15,000 characters." : "";
 });
 
+function selectPdf(file) {
+  pdfFeedback.textContent = "";
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".pdf") || file.type && file.type !== "application/pdf") {
+    pdfInput.value = "";
+    pdfFeedback.textContent = "Choose a PDF file.";
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    pdfInput.value = "";
+    pdfFeedback.textContent = "PDF must be no larger than 10 MB.";
+    return;
+  }
+  document.querySelector("#pdf-prompt").textContent = file.name;
+  document.querySelector("#pdf-status").textContent = "Ready to analyze · click to replace";
+  cvInput.value = "";
+  updateCount(cvInput, cvCount);
+  cvFeedback.textContent = "";
+}
+
+pdfInput.addEventListener("change", () => selectPdf(pdfInput.files[0]));
+for (const name of ["dragenter", "dragover"]) {
+  pdfDrop.addEventListener(name, (event) => { event.preventDefault(); pdfDrop.classList.add("dragging"); });
+}
+for (const name of ["dragleave", "drop"]) {
+  pdfDrop.addEventListener(name, (event) => { event.preventDefault(); pdfDrop.classList.remove("dragging"); });
+}
+pdfDrop.addEventListener("drop", (event) => {
+  const file = event.dataTransfer.files[0];
+  if (!file) return;
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  pdfInput.files = transfer.files;
+  selectPdf(file);
+});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   cvFeedback.textContent = "";
   jdFeedback.textContent = "";
   const cvWords = wordCount(cvInput.value);
   const jdWords = wordCount(jdInput.value);
-  if (!cvInput.value.trim() || cvWords < 20) {
+  const pdfFile = pdfInput.files[0];
+  if (!pdfFile && (!cvInput.value.trim() || cvWords < 20)) {
     cvFeedback.textContent = "Enter a CV with at least 20 words.";
     cvInput.focus();
     return;
   }
-  if (cvInput.value.length > 15000) {
+  if (!pdfFile && cvInput.value.length > 15000) {
     cvFeedback.textContent = "Maximum 15,000 characters.";
     cvInput.focus();
     return;
@@ -205,15 +255,24 @@ form.addEventListener("submit", async (event) => {
   resultEmpty.hidden = true;
   resultContent.hidden = true;
   try {
-    const response = await fetch("/api/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        cv_text: cvInput.value,
-        ...(jdInput.value.trim() ? { jd_text: jdInput.value } : {}),
-        explain: document.querySelector("#explain").checked,
-      }),
-    });
+    let response;
+    if (pdfFile) {
+      const body = new FormData();
+      body.append("file", pdfFile);
+      body.append("jd_text", jdInput.value);
+      body.append("explain", document.querySelector("#explain").checked);
+      response = await fetch("/api/analyze-pdf", { method: "POST", body });
+    } else {
+      response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cv_text: cvInput.value,
+          ...(jdInput.value.trim() ? { jd_text: jdInput.value } : {}),
+          explain: document.querySelector("#explain").checked,
+        }),
+      });
+    }
     const data = await response.json();
     if (!response.ok) {
       throw new Error(typeof data.detail === "string" ? data.detail : "Analysis failed. Check the text and try again.");
@@ -233,6 +292,9 @@ checkService();
 
 function resetAnalysis() {
   form.reset();
+  document.querySelector("#pdf-prompt").textContent = "Choose a PDF";
+  document.querySelector("#pdf-status").textContent = "or drop it here";
+  pdfFeedback.textContent = "";
   updateCount(cvInput, cvCount);
   updateCount(jdInput, jdCount);
   cvFeedback.textContent = "";

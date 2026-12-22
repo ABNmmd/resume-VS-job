@@ -1,4 +1,5 @@
 import importlib.util
+from io import BytesIO
 import json
 import re
 from contextlib import asynccontextmanager
@@ -8,7 +9,7 @@ from typing import Any
 import joblib
 import nltk
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -21,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / "app" / "artifacts"
 STATIC = ROOT / "app" / "static"
 MAX_CHARACTERS = 15_000
+MAX_PDF_BYTES = 10 * 1024 * 1024
+MAX_PDF_PAGES = 30
 MIN_CV_WORDS = 20
 MIN_JD_WORDS = 30
 MIN_CLEAN_TOKENS = 10
@@ -318,6 +321,47 @@ def analyze(payload: AnalyzeRequest, request: Request) -> dict[str, Any]:
     if payload.jd_text is not None:
         _validate_text(runtime, payload.jd_text, "JD")
     return runtime.analyze(payload.cv_text, payload.jd_text, payload.explain)
+
+
+@app.post("/api/analyze-pdf")
+async def analyze_pdf(
+    request: Request,
+    file: UploadFile = File(...),
+    jd_text: str = Form(default=""),
+    explain: bool = Form(default=False),
+) -> dict[str, Any]:
+    runtime = _runtime(request)
+    if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
+        raise HTTPException(status_code=422, detail="Choose a PDF file to analyze.")
+    content = await file.read(MAX_PDF_BYTES + 1)
+    if len(content) > MAX_PDF_BYTES:
+        raise HTTPException(status_code=413, detail="PDF must be no larger than 10 MB.")
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=422, detail="This file does not appear to be a valid PDF.")
+    try:
+        from pypdf import PdfReader
+
+        document = PdfReader(BytesIO(content), strict=False)
+        if document.is_encrypted:
+            raise HTTPException(status_code=422, detail="This PDF is password protected. Upload an unlocked copy.")
+        if len(document.pages) > MAX_PDF_PAGES:
+            raise HTTPException(status_code=422, detail="PDF must contain no more than 30 pages.")
+        cv_text = "\n".join(page.extract_text() or "" for page in document.pages)
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(status_code=422, detail="Could not read this PDF. Try exporting it again.") from error
+    if not cv_text.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="No selectable text was found. This may be a scanned PDF; upload a text-based PDF or paste its text.",
+        )
+    _validate_text(runtime, cv_text, "CV")
+    if jd_text.strip():
+        _validate_text(runtime, jd_text, "JD")
+    result = runtime.analyze(cv_text, jd_text if jd_text.strip() else None, explain)
+    result["extracted_text"] = cv_text
+    return result
 
 
 app.mount("/", StaticFiles(directory=STATIC, html=True), name="ui")
