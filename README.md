@@ -1,3 +1,13 @@
+---
+title: Resume Role and Job Fit Analyzer
+emoji: 📄
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Resume Role and Job Fit Analyzer
 
 A local FastAPI app that ranks a resume against ten technology role profiles. You can paste resume text or upload a PDF, then optionally add a job description to see separate wording and skill signals.
@@ -27,6 +37,18 @@ python -m uvicorn app.main:app --reload
 Open `http://127.0.0.1:8000`. Interactive API documentation is at `http://127.0.0.1:8000/docs`.
 
 The first startup loads the local model and checks its artifacts. `GET /api/health` returns `503` while startup is incomplete or unsuccessful, then `200` when ready. Startup may also ensure required NLTK resources are available.
+
+## Deploy to Hugging Face Spaces
+
+Create a new Space, choose **Docker**, then upload the deployment files and `app/` directory. The Space metadata above declares Docker and port `7860`; the included Dockerfile installs only the runtime dependencies, uses the CPU-only PyTorch wheel, installs NLTK data at build time, and runs FastAPI on `0.0.0.0:7860`. Keep `app/artifacts/` in the Space repository because startup loads the model from that folder. The bundle is about 113 MB. The `hf upload` command below uploads only the Docker app files and model bundle, leaving tests and reports out of the Space.
+
+After creating the Space, activate the project virtual environment and authenticate with `hf auth login`. Then replace `YOUR-USERNAME/SPACE-NAME` in this command and run it from the project root:
+
+```powershell
+hf upload YOUR-USERNAME/SPACE-NAME . --repo-type space --include "README.md" --include "Dockerfile" --include ".dockerignore" --include "requirements-space.txt" --include "app/**" --commit-message "Deploy resume analyzer"
+```
+
+Use CPU Basic hardware to avoid hourly compute charges; this app runs inference on CPU and does not need a GPU. Hugging Face currently lists CPU Basic as free, but creating a Docker Space on a personal account requires a paid plan. Check your account's Spaces eligibility and billing page before creating it. Free CPU Spaces sleep after about 48 hours without use and wake when visited. The first container start loads the model and warms preprocessing, so readiness can take longer than ordinary requests. Check the Space build and runtime logs if the build fails or `/api/health` stays unavailable. See Hugging Face's [Docker Space setup](https://huggingface.co/docs/hub/spaces-sdks-docker), [hardware and billing details](https://huggingface.co/docs/hub/spaces-gpus), and [Space overview](https://huggingface.co/docs/hub/spaces-overview).
 
 ## API
 
