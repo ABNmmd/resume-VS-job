@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f3"><title>Resume Studio | Rolemark</title>
+  <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/studio.css?v=4">
+  <script type="module" src="/studio.js?v=4"></script>
+</head>
+<body class="studio-page">
+  <header class="topbar studio-topbar">
+    <a class="wordmark" href="/"><span class="mark">R</span><span>Rolemark</span></a>
+    <nav class="studio-nav"><a href="/">Role analysis</a><span>Resume editor</span></nav>
+    <span class="service-state"><span class="service-dot"></span><span id="studio-state">No document loaded</span></span>
+  </header>
+  <main class="editor-workspace">
+    <aside class="editor-sidebar">
+      <section class="input-card">
+        <div class="card-title"><span class="number">01</span><div><h2>Resume</h2><p>Upload the PDF you want to tailor.</p></div></div>
+        <label id="resume-drop" class="resume-drop" for="resume-file"><span class="file-symbol">PDF</span><span class="file-copy"><strong id="file-name">Choose resume PDF</strong><small id="file-state">Text based · up to 10 MB</small></span><span class="browse-label">Browse</span></label>
+        <input id="resume-file" type="file" accept="application/pdf,.pdf" hidden>
+        <p id="upload-message" class="input-message" aria-live="polite"></p>
+        <div class="sidebar-divider"></div>
+        <div class="card-title"><span class="number">02</span><div><h2>Job description</h2><p>Paste the role you’re targeting.</p></div></div>
+        <textarea id="job-text" class="job-editor" maxlength="15000" placeholder="Paste the full job description…"></textarea>
+        <span id="jd-count" class="text-count">Optional</span>
+      </section>
+      <div class="privacy-hint"><span aria-hidden="true">i</span><p>When you chat, resume text and the job description go to Google’s Gemini API. Free Tier content may be used to improve Google products. <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noreferrer">Review terms</a>.</p></div>
+    </aside>
+
+    <section class="document-panel" aria-label="Resume PDF preview and edits">
+      <header class="document-toolbar"><div><strong id="document-title">PDF preview</strong><span id="document-meta">Upload a resume to view it here</span></div><div class="zoom-controls" aria-label="PDF zoom"><button id="zoom-out" class="icon-button" type="button" title="Zoom out" aria-label="Zoom out">−</button><button id="zoom-level" type="button" title="Fit PDF to page">Fit</button><button id="zoom-in" class="icon-button" type="button" title="Zoom in" aria-label="Zoom in">+</button></div><div class="document-actions"><span id="edit-count" class="edit-count" hidden></span><button id="apply-edits" class="primary-button" type="button" disabled>Apply selected</button><button id="download-pdf" class="icon-button" type="button" title="Download current PDF" aria-label="Download current PDF" disabled>↓</button></div></header>
+      <div id="viewer-empty" class="viewer-empty"><div class="empty-file">PDF</div><h2>Your resume, in context</h2><p>Upload a PDF to review the original layout. Suggested passages will be highlighted here.</p></div>
+      <div id="pdf-pages" class="pdf-pages" aria-live="polite"></div>
+      <div id="viewer-status" class="viewer-status">Your uploaded PDF stays in this browser until you ask to apply changes.</div>
+    </section>
+
+    <section class="chat-panel" aria-label="Resume editing chat">
+      <header class="chat-header"><div><h1>Resume editor</h1><p>Ask about this resume or request specific edits.</p></div><button id="clear-chat" class="icon-button" type="button" title="Clear chat history" aria-label="Clear chat history">↺</button></header>
+      <div id="chat-log" class="chat-log" aria-live="polite"><div class="chat-message assistant"><div class="assistant-mark">R</div><div class="message-body"><p>Upload your resume and add a job description. Ask me to review the match or flag passages to change. I’ll highlight exact text in the PDF and wait for you to select changes.</p></div></div></div>
+      <div id="suggestion-list" class="suggestion-list" aria-live="polite"></div>
+      <div id="quick-prompts" class="quick-prompts"><button type="button" data-prompt="Compare my resume with this job description. Give me the strongest matches and the main gaps.">Review job fit</button><button type="button" data-prompt="Flag the most important resume passages I should change for this job. Suggest truthful replacements and highlight the exact source text.">Flag changes</button><button type="button" data-prompt="Check my resume for claims that are vague, unsupported, or hard to verify.">Check clarity</button></div>
+      <form id="chat-form" class="chat-compose"><label class="sr-only" for="chat-input">Message the resume editor</label><textarea id="chat-input" maxlength="4000" rows="1" placeholder="Message the resume editor…"></textarea><button id="send-message" type="submit" aria-label="Send message">↑</button></form>
+      <div class="chat-disclosure">AI suggestions can be wrong. Verify every change before applying it.</div>
+    </section>
+  </main>
+</body>
+</html>

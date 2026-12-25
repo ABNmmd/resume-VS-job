@@ -60,6 +60,26 @@ Use CPU Basic hardware to avoid hourly compute charges; this app runs inference 
 | `POST /api/analyze-pdf` | Upload a PDF and analyze its extracted text |
 | `/docs` | Swagger UI |
 
+## Resume Studio prototype
+
+Open `http://127.0.0.1:8000/studio.html` for the resume editor. The workspace keeps the PDF upload and job description in a left rail, a PDF.js-rendered document in the middle, and the Markdown-capable chat on the right. Ask the agent to review or flag changes; exact source phrases are highlighted in the PDF and selected by default. Uncheck suggestions you do not want, apply the remaining changes to the PDF, and download the updated file. PyMuPDF redacts the old text and inserts replacements in the same page area using a close built-in font match. Longer replacements may not fit and will be rejected rather than silently overflowing the original layout. The original upload remains unchanged in the browser until the user downloads the edited version. Chat history and job text are stored in browser `localStorage`.
+
+The agent is a single Google ADK `Agent` with the model-controlled tool loop, one focused Python tool that prepares exact user-reviewed replacements, and in-memory ADK sessions. It is not a fixed workflow. The browser session and current resume/job text are provided on each chat request. Each turn is capped at three model calls to limit runaway loops and conserve Gemini free-tier quota. Set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) before starting the server; the default model is `gemini-3.5-flash-lite` and can be changed with `RESUME_AGENT_MODEL`. Agent Development Kit is installed from `requirements.txt`.
+
+Create a Gemini API key in Google AI Studio, copy `.env.example` to `.env`, replace the placeholder with your key, then run locally in PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env and set GEMINI_API_KEY to your API key.
+python -m uvicorn app.main:app --reload
+```
+
+Google's current pricing page lists Gemini 3.5 Flash-Lite input and output as free on the Free Tier, with rate limits and account eligibility applying. Google says Free Tier content may be used to improve its products; do not send resume/job data to the API unless you accept Google's applicable data terms. A paid API tier changes the data-use terms and can incur charges. Check the live [Gemini pricing page](https://ai.google.dev/gemini-api/docs/pricing) before use. The model name and price/rate status can change.
+
+The editor uses Mozilla PDF.js for in-browser page rendering and selectable text, pypdf for extraction, and PyMuPDF for locating, redacting, and replacing selected text. Scanned PDFs need OCR. PyMuPDF is available under AGPLv3 or a commercial license; review [its license terms](https://pymupdf.io/licensing) before distributing a networked deployment. Session memory lives in the server process; restarting it ends ADK context, while the browser still shows its saved chat transcript. Clear this page's site data to remove the browser-stored job text and history.
+
+Implementation references: Google [Agent Development Kit](https://google.github.io/adk-docs/) for the Python agent and tool loop, [Gemini API setup](https://ai.google.dev/gemini-api/docs/get-started) for API-key use, Mozilla [PDF.js](https://github.com/mozilla/pdf.js) for viewing and text-layer selection, and [PyMuPDF text/redaction APIs](https://pymupdf.readthedocs.io/en/latest/recipes-text.html) for applying replacements. Commercial options such as [Apryse WebViewer](https://apryse.com/products/webviewer) and [Nutrient Web SDK](https://www.nutrient.io/sdk/) provide integrated document-editing UIs and are licensed SDKs; they were not selected for this prototype.
+
 Text analysis accepts JSON:
 
 ```json

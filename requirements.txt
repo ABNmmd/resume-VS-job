@@ -10,5 +10,8 @@ fastapi==0.115.12
 uvicorn==0.34.0
 python-multipart==0.0.20
 pypdf==7.4.2
+pymupdf>=1.25,<2
+google-adk>=1.5,<2
+python-dotenv>=1.0,<2
 pytest==8.3.5
 httpx==0.28.1
